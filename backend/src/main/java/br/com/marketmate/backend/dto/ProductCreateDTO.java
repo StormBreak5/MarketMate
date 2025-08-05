@@ -19,15 +19,11 @@ public class ProductCreateDTO {
     @Size(max = 1000, message = "Descrição deve ter no máximo 1000 caracteres")
     private String description;
     
-    @Size(max = 50, message = "Categoria deve ter no máximo 50 caracteres")
-    private String category;
+    private Long categoryId;
     
     @Size(max = 20, message = "Unidade deve ter no máximo 20 caracteres")
     private String unit;
     
     @Size(max = 100, message = "Marca deve ter no máximo 100 caracteres")
     private String brand;
-    
-    @Size(max = 50, message = "Código de barras deve ter no máximo 50 caracteres")
-    private String barcode;
 }

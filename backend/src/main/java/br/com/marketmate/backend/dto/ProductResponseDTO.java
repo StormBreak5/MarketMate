@@ -16,10 +16,10 @@ public class ProductResponseDTO {
     private Long id;
     private String name;
     private String description;
-    private String category;
+    private Long categoryId;
+    private String categoryName;
     private String unit;
     private String brand;
-    private String barcode;
     private Boolean isActive;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

@@ -301,10 +301,10 @@ public class ReminderController {
                 .id(reminder.getProduct().getId())
                 .name(reminder.getProduct().getName())
                 .description(reminder.getProduct().getDescription())
-                .category(reminder.getProduct().getCategory())
+                .categoryId(reminder.getProduct().getCategory() != null ? reminder.getProduct().getCategory().getId() : null)
+                .categoryName(reminder.getProduct().getCategory() != null ? reminder.getProduct().getCategory().getName() : null)
                 .unit(reminder.getProduct().getUnit())
                 .brand(reminder.getProduct().getBrand())
-                .barcode(reminder.getProduct().getBarcode())
                 .isActive(reminder.getProduct().getIsActive())
                 .build() : null)
             .build();

@@ -1,7 +1,6 @@
 package br.com.marketmate.backend.controller;
 
 import br.com.marketmate.backend.dto.*;
-import br.com.marketmate.backend.model.Product;
 import br.com.marketmate.backend.service.ProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -11,7 +10,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/products")
@@ -29,19 +27,10 @@ public class ProductController {
     public ResponseEntity<ProductResponseDTO> createProduct(@Valid @RequestBody ProductCreateDTO productCreateDTO) {
         log.info("Request to create product: {}", productCreateDTO.getName());
         
-        Product product = new Product();
-        product.setName(productCreateDTO.getName());
-        product.setDescription(productCreateDTO.getDescription());
-        product.setCategory(productCreateDTO.getCategory());
-        product.setUnit(productCreateDTO.getUnit());
-        product.setBrand(productCreateDTO.getBrand());
-        product.setBarcode(productCreateDTO.getBarcode());
-        
         try {
-            Product savedProduct = productService.createProduct(product);
-            ProductResponseDTO response = convertToResponseDTO(savedProduct);
+            ProductResponseDTO response = productService.createProduct(productCreateDTO);
             return new ResponseEntity<>(response, HttpStatus.CREATED);
-        } catch (IllegalArgumentException e) {
+        } catch (RuntimeException e) {
             log.error("Error creating product: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
         }
@@ -54,22 +43,15 @@ public class ProductController {
     public ResponseEntity<ProductResponseDTO> getProductById(@PathVariable Long id) {
         log.info("Request to get product by ID: {}", id);
         
-        return productService.findById(id)
-            .map(product -> ResponseEntity.ok(convertToResponseDTO(product)))
-            .orElse(ResponseEntity.notFound().build());
+        try {
+            ProductResponseDTO product = productService.findById(id);
+            return ResponseEntity.ok(product);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
     }
     
-    /**
-     * Buscar produto por código de barras
-     */
-    @GetMapping("/barcode/{barcode}")
-    public ResponseEntity<ProductResponseDTO> getProductByBarcode(@PathVariable String barcode) {
-        log.info("Request to get product by barcode: {}", barcode);
-        
-        return productService.findByBarcode(barcode)
-            .map(product -> ResponseEntity.ok(convertToResponseDTO(product)))
-            .orElse(ResponseEntity.notFound().build());
-    }
+
     
     /**
      * Buscar produtos por nome
@@ -78,27 +60,19 @@ public class ProductController {
     public ResponseEntity<List<ProductResponseDTO>> searchProductsByName(@RequestParam String name) {
         log.info("Request to search products by name: {}", name);
         
-        List<Product> products = productService.findByNameContaining(name);
-        List<ProductResponseDTO> response = products.stream()
-            .map(this::convertToResponseDTO)
-            .collect(Collectors.toList());
-        
-        return ResponseEntity.ok(response);
+        List<ProductResponseDTO> products = productService.findByNameContaining(name);
+        return ResponseEntity.ok(products);
     }
     
     /**
      * Buscar produtos por categoria
      */
-    @GetMapping("/category/{category}")
-    public ResponseEntity<List<ProductResponseDTO>> getProductsByCategory(@PathVariable String category) {
-        log.info("Request to get products by category: {}", category);
+    @GetMapping("/category/{categoryId}")
+    public ResponseEntity<List<ProductResponseDTO>> getProductsByCategory(@PathVariable Long categoryId) {
+        log.info("Request to get products by categoryId: {}", categoryId);
         
-        List<Product> products = productService.findByCategory(category);
-        List<ProductResponseDTO> response = products.stream()
-            .map(this::convertToResponseDTO)
-            .collect(Collectors.toList());
-        
-        return ResponseEntity.ok(response);
+        List<ProductResponseDTO> products = productService.findByCategoryId(categoryId);
+        return ResponseEntity.ok(products);
     }
     
     /**
@@ -108,12 +82,8 @@ public class ProductController {
     public ResponseEntity<List<ProductResponseDTO>> getProductsByBrand(@PathVariable String brand) {
         log.info("Request to get products by brand: {}", brand);
         
-        List<Product> products = productService.findByBrand(brand);
-        List<ProductResponseDTO> response = products.stream()
-            .map(this::convertToResponseDTO)
-            .collect(Collectors.toList());
-        
-        return ResponseEntity.ok(response);
+        List<ProductResponseDTO> products = productService.findByBrand(brand);
+        return ResponseEntity.ok(products);
     }
     
     /**
@@ -123,24 +93,11 @@ public class ProductController {
     public ResponseEntity<List<ProductResponseDTO>> getAllActiveProducts() {
         log.info("Request to get all active products");
         
-        List<Product> products = productService.findAllActiveProducts();
-        List<ProductResponseDTO> response = products.stream()
-            .map(this::convertToResponseDTO)
-            .collect(Collectors.toList());
-        
-        return ResponseEntity.ok(response);
+        List<ProductResponseDTO> products = productService.findAllActiveProducts();
+        return ResponseEntity.ok(products);
     }
     
-    /**
-     * Listar todas as categorias
-     */
-    @GetMapping("/categories")
-    public ResponseEntity<List<String>> getAllCategories() {
-        log.info("Request to get all categories");
-        
-        List<String> categories = productService.findAllCategories();
-        return ResponseEntity.ok(categories);
-    }
+
     
     /**
      * Listar todas as marcas
@@ -163,19 +120,9 @@ public class ProductController {
         log.info("Request to update product with ID: {}", id);
         
         try {
-            Product productUpdate = new Product();
-            productUpdate.setName(productUpdateDTO.getName());
-            productUpdate.setDescription(productUpdateDTO.getDescription());
-            productUpdate.setCategory(productUpdateDTO.getCategory());
-            productUpdate.setUnit(productUpdateDTO.getUnit());
-            productUpdate.setBrand(productUpdateDTO.getBrand());
-            productUpdate.setBarcode(productUpdateDTO.getBarcode());
-            
-            Product updatedProduct = productService.updateProduct(id, productUpdate);
-            ProductResponseDTO response = convertToResponseDTO(updatedProduct);
-            
+            ProductResponseDTO response = productService.updateProduct(id, productUpdateDTO);
             return ResponseEntity.ok(response);
-        } catch (IllegalArgumentException e) {
+        } catch (RuntimeException e) {
             log.error("Error updating product: {}", e.getMessage());
             return ResponseEntity.notFound().build();
         }
@@ -191,7 +138,7 @@ public class ProductController {
         try {
             productService.deactivateProduct(id);
             return ResponseEntity.noContent().build();
-        } catch (IllegalArgumentException e) {
+        } catch (RuntimeException e) {
             log.error("Error deactivating product: {}", e.getMessage());
             return ResponseEntity.notFound().build();
         }
@@ -206,30 +153,11 @@ public class ProductController {
         
         try {
             productService.reactivateProduct(id);
-            return productService.findById(id)
-                .map(product -> ResponseEntity.ok(convertToResponseDTO(product)))
-                .orElse(ResponseEntity.notFound().build());
-        } catch (IllegalArgumentException e) {
+            ProductResponseDTO product = productService.findById(id);
+            return ResponseEntity.ok(product);
+        } catch (RuntimeException e) {
             log.error("Error reactivating product: {}", e.getMessage());
             return ResponseEntity.notFound().build();
         }
-    }
-    
-    /**
-     * Converter Product para ProductResponseDTO
-     */
-    private ProductResponseDTO convertToResponseDTO(Product product) {
-        return ProductResponseDTO.builder()
-            .id(product.getId())
-            .name(product.getName())
-            .description(product.getDescription())
-            .category(product.getCategory())
-            .unit(product.getUnit())
-            .brand(product.getBrand())
-            .barcode(product.getBarcode())
-            .isActive(product.getIsActive())
-            .createdAt(product.getCreatedAt())
-            .updatedAt(product.getUpdatedAt())
-            .build();
     }
 }

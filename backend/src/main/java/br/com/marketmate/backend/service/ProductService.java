@@ -1,6 +1,11 @@
 package br.com.marketmate.backend.service;
 
+import br.com.marketmate.backend.dto.ProductCreateDTO;
+import br.com.marketmate.backend.dto.ProductResponseDTO;
+import br.com.marketmate.backend.dto.ProductUpdateDTO;
+import br.com.marketmate.backend.model.Category;
 import br.com.marketmate.backend.model.Product;
+import br.com.marketmate.backend.repository.CategoryRepository;
 import br.com.marketmate.backend.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -9,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -17,89 +23,91 @@ import java.util.Optional;
 public class ProductService {
     
     private final ProductRepository productRepository;
+    private final CategoryRepository categoryRepository;
     
     /**
      * Criar um novo produto
      */
-    public Product createProduct(Product product) {
-        log.info("Creating new product: {}", product.getName());
+    public ProductResponseDTO createProduct(ProductCreateDTO createDTO) {
+        log.info("Creating new product: {}", createDTO.getName());
         
-        // Verificar se já existe produto com o mesmo código de barras
-        if (product.getBarcode() != null && !product.getBarcode().isEmpty()) {
-            Optional<Product> existingProduct = productRepository.findByBarcode(product.getBarcode());
-            if (existingProduct.isPresent()) {
-                throw new IllegalArgumentException("Já existe um produto com este código de barras: " + product.getBarcode());
-            }
+        Product product = new Product();
+        product.setName(createDTO.getName());
+        product.setDescription(createDTO.getDescription());
+        product.setUnit(createDTO.getUnit());
+        product.setBrand(createDTO.getBrand());
+        product.setIsActive(true);
+        
+        // Associar categoria se fornecida
+        if (createDTO.getCategoryId() != null) {
+            Category category = categoryRepository.findByIdAndActive(createDTO.getCategoryId())
+                .orElseThrow(() -> new RuntimeException("Categoria não encontrada ou inativa"));
+            product.setCategory(category);
         }
         
-        product.setIsActive(true);
         Product savedProduct = productRepository.save(product);
         
         log.info("Product created successfully with ID: {}", savedProduct.getId());
-        return savedProduct;
+        return convertToResponseDTO(savedProduct);
     }
     
     /**
      * Buscar produto por ID
      */
     @Transactional(readOnly = true)
-    public Optional<Product> findById(Long id) {
+    public ProductResponseDTO findById(Long id) {
         log.debug("Finding product by ID: {}", id);
-        return productRepository.findById(id);
-    }
-    
-    /**
-     * Buscar produto por código de barras
-     */
-    @Transactional(readOnly = true)
-    public Optional<Product> findByBarcode(String barcode) {
-        log.debug("Finding product by barcode: {}", barcode);
-        return productRepository.findByBarcode(barcode);
-    }
-    
-    /**
-     * Buscar produtos por nome (contém)
-     */
-    @Transactional(readOnly = true)
-    public List<Product> findByNameContaining(String name) {
-        log.debug("Finding products by name containing: {}", name);
-        return productRepository.findActiveProductsByNameContaining(name);
-    }
-    
-    /**
-     * Buscar produtos por categoria
-     */
-    @Transactional(readOnly = true)
-    public List<Product> findByCategory(String category) {
-        log.debug("Finding products by category: {}", category);
-        return productRepository.findActiveProductsByCategory(category);
-    }
-    
-    /**
-     * Buscar produtos por marca
-     */
-    @Transactional(readOnly = true)
-    public List<Product> findByBrand(String brand) {
-        log.debug("Finding products by brand: {}", brand);
-        return productRepository.findByBrand(brand);
+        Product product = productRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Produto não encontrado"));
+        return convertToResponseDTO(product);
     }
     
     /**
      * Listar todos os produtos ativos
      */
     @Transactional(readOnly = true)
-    public List<Product> findAllActiveProducts() {
+    public List<ProductResponseDTO> findAllActiveProducts() {
         log.debug("Finding all active products");
-        return productRepository.findAllActiveProducts();
+        return productRepository.findAllActiveProducts()
+            .stream()
+            .map(this::convertToResponseDTO)
+            .collect(Collectors.toList());
     }
     
     /**
-     * Listar todas as categorias
+     * Buscar produtos por nome (contém)
      */
     @Transactional(readOnly = true)
-    public List<String> findAllCategories() {
-        log.debug("Finding all categories");
-        return productRepository.findAllCategories();
+    public List<ProductResponseDTO> findByNameContaining(String name) {
+        log.debug("Finding products by name containing: {}", name);
+        return productRepository.findActiveProductsByNameContaining(name)
+            .stream()
+            .map(this::convertToResponseDTO)
+            .collect(Collectors.toList());
+    }
+    
+    /**
+     * Buscar produtos por categoria
+     */
+    @Transactional(readOnly = true)
+    public List<ProductResponseDTO> findByCategoryId(Long categoryId) {
+        log.debug("Finding products by categoryId: {}", categoryId);
+        return productRepository.findActiveProductsByCategoryId(categoryId)
+            .stream()
+            .map(this::convertToResponseDTO)
+            .collect(Collectors.toList());
+    }
+    
+    /**
+     * Buscar produtos por marca
+     */
+    @Transactional(readOnly = true)
+    public List<ProductResponseDTO> findByBrand(String brand) {
+        log.debug("Finding products by brand: {}", brand);
+        return productRepository.findByBrand(brand)
+            .stream()
+            .map(this::convertToResponseDTO)
+            .collect(Collectors.toList());
     }
     
     /**
@@ -114,32 +122,36 @@ public class ProductService {
     /**
      * Atualizar produto
      */
-    public Product updateProduct(Long id, Product productUpdate) {
+    public ProductResponseDTO updateProduct(Long id, ProductUpdateDTO updateDTO) {
         log.info("Updating product with ID: {}", id);
         
         Product existingProduct = productRepository.findById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Produto não encontrado com ID: " + id));
+            .orElseThrow(() -> new RuntimeException("Produto não encontrado com ID: " + id));
         
-        // Verificar código de barras se foi alterado
-        if (productUpdate.getBarcode() != null && !productUpdate.getBarcode().isEmpty() &&
-            !productUpdate.getBarcode().equals(existingProduct.getBarcode())) {
-            Optional<Product> productWithBarcode = productRepository.findByBarcode(productUpdate.getBarcode());
-            if (productWithBarcode.isPresent()) {
-                throw new IllegalArgumentException("Já existe um produto com este código de barras: " + productUpdate.getBarcode());
-            }
+        if (updateDTO.getName() != null) {
+            existingProduct.setName(updateDTO.getName());
+        }
+        if (updateDTO.getDescription() != null) {
+            existingProduct.setDescription(updateDTO.getDescription());
+        }
+        if (updateDTO.getUnit() != null) {
+            existingProduct.setUnit(updateDTO.getUnit());
+        }
+        if (updateDTO.getBrand() != null) {
+            existingProduct.setBrand(updateDTO.getBrand());
         }
         
-        existingProduct.setName(productUpdate.getName());
-        existingProduct.setDescription(productUpdate.getDescription());
-        existingProduct.setCategory(productUpdate.getCategory());
-        existingProduct.setUnit(productUpdate.getUnit());
-        existingProduct.setBrand(productUpdate.getBrand());
-        existingProduct.setBarcode(productUpdate.getBarcode());
+        // Atualizar categoria se fornecida
+        if (updateDTO.getCategoryId() != null) {
+            Category category = categoryRepository.findByIdAndActive(updateDTO.getCategoryId())
+                .orElseThrow(() -> new RuntimeException("Categoria não encontrada ou inativa"));
+            existingProduct.setCategory(category);
+        }
         
         Product savedProduct = productRepository.save(existingProduct);
         log.info("Product updated successfully with ID: {}", savedProduct.getId());
         
-        return savedProduct;
+        return convertToResponseDTO(savedProduct);
     }
     
     /**
@@ -164,11 +176,29 @@ public class ProductService {
         log.info("Reactivating product with ID: {}", id);
         
         Product product = productRepository.findById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Produto não encontrado com ID: " + id));
+            .orElseThrow(() -> new RuntimeException("Produto não encontrado com ID: " + id));
         
         product.setIsActive(true);
         productRepository.save(product);
         
         log.info("Product reactivated successfully with ID: {}", id);
+    }
+    
+    /**
+     * Converter entidade Product para ProductResponseDTO
+     */
+    private ProductResponseDTO convertToResponseDTO(Product product) {
+        return ProductResponseDTO.builder()
+                .id(product.getId())
+                .name(product.getName())
+                .description(product.getDescription())
+                .categoryId(product.getCategory() != null ? product.getCategory().getId() : null)
+                .categoryName(product.getCategory() != null ? product.getCategory().getName() : null)
+                .unit(product.getUnit())
+                .brand(product.getBrand())
+                .isActive(product.getIsActive())
+                .createdAt(product.getCreatedAt())
+                .updatedAt(product.getUpdatedAt())
+                .build();
     }
 }

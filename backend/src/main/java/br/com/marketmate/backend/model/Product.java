@@ -29,17 +29,15 @@ public class Product {
     @Column(columnDefinition = "TEXT")
     private String description;
     
-    @Column(length = 50)
-    private String category;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private Category category;
     
     @Column(length = 20)
     private String unit; // kg, litros, unidades, etc.
     
     @Column(length = 100)
     private String brand;
-    
-    @Column(name = "barcode", length = 50)
-    private String barcode;
     
     @Column(name = "is_active")
     private Boolean isActive = true;
